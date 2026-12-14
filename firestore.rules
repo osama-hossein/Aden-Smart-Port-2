@@ -1,0 +1,779 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Core Identity, Validation & RBAC Primitives
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'baderomar1989@gmail.com';
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function getUserData() {
+      return get(userDocPath()).data;
+    }
+
+    function isActiveUser() {
+      return hasUserDoc() && getUserData().isActive == true;
+    }
+
+    function getUserOrgId() {
+      return hasUserDoc() && ('organizationId' in getUserData())
+        ? getUserData().organizationId
+        : '';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        isActiveUser() &&
+        getUserData().role in ['super_admin', 'port_admin']
+      );
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        isActiveUser() &&
+        getUserData().role == 'super_admin'
+      );
+    }
+
+    function isInternalStaff() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        isActiveUser() &&
+        getUserData().role in [
+          'super_admin',
+          'port_admin',
+          'vessel_ops',
+          'cargo_ops',
+          'documentation_officer',
+          'clearance_officer',
+          'finance_officer'
+        ]
+      );
+    }
+
+    function hasStaffRole(allowedRoles) {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        isActiveUser() &&
+        getUserData().role in allowedRoles
+      );
+    }
+
+    function isTrader() {
+      return isVerifiedUser() && isActiveUser() && getUserData().role == 'trader_importer';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTimestampField(val) {
+      return val is timestamp || (val is string && val.size() >= 10 && val.size() <= 40);
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (No existing()/diff() inside validators)
+    // =========================================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullNameEn', 'fullNameAr', 'role',
+          'preferredLocale', 'isActive', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullNameEn', 'fullNameAr', 'role', 'organizationId',
+          'departmentEn', 'departmentAr', 'phone', 'preferredLocale', 'isActive',
+          'lastLoginAt', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isValidId(data.uid) &&
+        isNonEmptyString(data.email, 160) &&
+        isNonEmptyString(data.fullNameEn, 120) &&
+        isNonEmptyString(data.fullNameAr, 120) &&
+        data.role in [
+          'super_admin', 'port_admin', 'vessel_ops', 'cargo_ops',
+          'documentation_officer', 'clearance_officer', 'finance_officer',
+          'trader_importer', 'public_visitor'
+        ] &&
+        data.preferredLocale in ['en', 'ar'] &&
+        data.isActive is bool &&
+        data.isSimulated is bool &&
+        isOptionalString(data, 'organizationId', 128) &&
+        isOptionalString(data, 'departmentEn', 120) &&
+        isOptionalString(data, 'departmentAr', 120) &&
+        isOptionalString(data, 'phone', 40) &&
+        isValidTimestampField(data.createdAt) &&
+        isValidTimestampField(data.updatedAt);
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll([
+          'registrationNumber', 'nameEn', 'nameAr', 'type', 'status',
+          'countryCode', 'activeShipmentsCount', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'registrationNumber', 'taxId', 'nameEn', 'nameAr', 'type', 'status',
+          'countryCode', 'cityEn', 'cityAr', 'addressEn', 'addressAr',
+          'primaryContactName', 'primaryContactEmail', 'primaryContactPhone',
+          'creditLimitUsd', 'outstandingBalanceUsd', 'licenseExpiryDate',
+          'activeShipmentsCount', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.registrationNumber, 64) &&
+        isNonEmptyString(data.nameEn, 160) &&
+        isNonEmptyString(data.nameAr, 160) &&
+        data.type in [
+          'importer', 'exporter', 'shipping_agent', 'carrier',
+          'customs_broker', 'freight_forwarder', 'terminal_operator', 'government_agency'
+        ] &&
+        data.status in ['active', 'pending_verification', 'suspended'] &&
+        isNonEmptyString(data.countryCode, 3) &&
+        data.activeShipmentsCount is number && data.activeShipmentsCount >= 0 &&
+        data.isSimulated is bool &&
+        isValidTimestampField(data.createdAt) &&
+        isValidTimestampField(data.updatedAt);
+    }
+
+    function isValidTerminal(data) {
+      return data.keys().hasAll([
+          'code', 'nameEn', 'nameAr', 'type', 'status', 'totalBerths',
+          'quayLengthMeters', 'maxDraftMeters', 'currentUtilizationPercent',
+          'isPublicSchedule', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'nameEn', 'nameAr', 'type', 'status', 'operatorOrgId',
+          'totalBerths', 'quayLengthMeters', 'maxDraftMeters',
+          'annualCapacityTeu', 'annualCapacityMt', 'currentUtilizationPercent',
+          'coordinates', 'descriptionEn', 'descriptionAr', 'isPublicSchedule',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.code, 16) &&
+        isNonEmptyString(data.nameEn, 120) &&
+        isNonEmptyString(data.nameAr, 120) &&
+        data.type in ['container', 'general_cargo', 'bulk', 'oil_tanker', 'roro', 'multipurpose'] &&
+        data.status in ['operational', 'congested', 'maintenance', 'offline'] &&
+        data.totalBerths is number && data.totalBerths >= 0 &&
+        data.quayLengthMeters is number && data.quayLengthMeters > 0 &&
+        data.maxDraftMeters is number && data.maxDraftMeters > 0 &&
+        data.currentUtilizationPercent is number &&
+        data.isPublicSchedule is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidBerth(data) {
+      return data.keys().hasAll([
+          'terminalId', 'terminalCode', 'code', 'nameEn', 'nameAr', 'status',
+          'lengthMeters', 'maxDraftMeters', 'maxLoaMeters', 'gantryCranesCount',
+          'isPublicSchedule', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'terminalId', 'terminalCode', 'code', 'nameEn', 'nameAr', 'status',
+          'lengthMeters', 'maxDraftMeters', 'maxLoaMeters', 'gantryCranesCount',
+          'reeferPlugsCount', 'allowedVesselTypes', 'currentPortCallId',
+          'currentVesselName', 'coordinates', 'nextAvailableAt', 'isPublicSchedule',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isValidId(data.terminalId) &&
+        isNonEmptyString(data.code, 24) &&
+        isNonEmptyString(data.nameEn, 120) &&
+        isNonEmptyString(data.nameAr, 120) &&
+        data.status in ['available', 'occupied', 'reserved', 'maintenance'] &&
+        data.lengthMeters is number && data.lengthMeters > 0 &&
+        data.maxDraftMeters is number && data.maxDraftMeters > 0 &&
+        data.maxLoaMeters is number && data.maxLoaMeters > 0 &&
+        data.gantryCranesCount is number && data.gantryCranesCount >= 0 &&
+        data.isPublicSchedule is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidWarehouse(data) {
+      return data.keys().hasAll([
+          'terminalId', 'terminalCode', 'code', 'nameEn', 'nameAr', 'type',
+          'status', 'areaSqm', 'totalCapacity', 'usedCapacity', 'capacityUnit',
+          'isCustomsBonded', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'terminalId', 'terminalCode', 'code', 'nameEn', 'nameAr', 'type',
+          'status', 'areaSqm', 'totalCapacity', 'usedCapacity', 'capacityUnit',
+          'temperatureRangeC', 'isCustomsBonded', 'coordinates',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isValidId(data.terminalId) &&
+        isNonEmptyString(data.code, 24) &&
+        isNonEmptyString(data.nameEn, 120) &&
+        isNonEmptyString(data.nameAr, 120) &&
+        data.type in ['covered_shed', 'open_yard', 'container_yard', 'cold_storage', 'bonded_warehouse', 'hazmat_zone', 'grain_silo'] &&
+        data.status in ['operational', 'congested', 'maintenance', 'offline'] &&
+        data.totalCapacity is number && data.totalCapacity > 0 &&
+        data.usedCapacity is number && data.usedCapacity >= 0 &&
+        data.capacityUnit in ['TEU', 'MT', 'PALLETS', 'SQM'] &&
+        data.isCustomsBonded is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidVessel(data) {
+      return data.keys().hasAll([
+          'imoNumber', 'mmsi', 'callSign', 'name', 'type', 'carrierName',
+          'status', 'maxDraftMeters', 'lengthOverallMeters', 'isPublicSchedule',
+          'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'imoNumber', 'mmsi', 'callSign', 'name', 'nameAr', 'type',
+          'flagCountryCode', 'flagCountryEn', 'flagCountryAr', 'operatorOrgId',
+          'carrierName', 'grossTonnage', 'deadweightTonnage', 'teuCapacity',
+          'lengthOverallMeters', 'beamMeters', 'maxDraftMeters', 'yearBuilt',
+          'status', 'lastKnownPosition', 'headingDegrees', 'speedKnots',
+          'isPublicSchedule', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        data.imoNumber is string && data.imoNumber.matches('^[0-9]{7}$') &&
+        data.mmsi is string && data.mmsi.matches('^[0-9]{9}$') &&
+        isNonEmptyString(data.name, 120) &&
+        data.type in ['container', 'bulk_carrier', 'general_cargo', 'oil_tanker', 'roro', 'lpg_carrier', 'passenger_ferry', 'tug_pilot'] &&
+        isNonEmptyString(data.carrierName, 120) &&
+        data.status in ['en_route', 'anchorage', 'approaching', 'berthed', 'cargo_ops', 'departing', 'departed', 'detained'] &&
+        data.maxDraftMeters is number && data.maxDraftMeters > 0 &&
+        data.lengthOverallMeters is number && data.lengthOverallMeters > 0 &&
+        data.isPublicSchedule is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidVoyage(data) {
+      return data.keys().hasAll([
+          'voyageNumber', 'vesselId', 'vesselName', 'imoNumber', 'serviceLine',
+          'originPortCode', 'destinationPortCode', 'status', 'isPublicSchedule',
+          'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'voyageNumber', 'vesselId', 'vesselName', 'imoNumber', 'serviceLine',
+          'originPortCode', 'originPortNameEn', 'originPortNameAr',
+          'destinationPortCode', 'destinationPortNameEn', 'destinationPortNameAr',
+          'previousPorts', 'nextPorts', 'departureDate', 'scheduledArrivalDate',
+          'status', 'isPublicSchedule', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.voyageNumber, 32) &&
+        isValidId(data.vesselId) &&
+        isNonEmptyString(data.vesselName, 120) &&
+        data.status in ['planned', 'active', 'completed', 'cancelled'] &&
+        data.isPublicSchedule is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidPortCall(data) {
+      return data.keys().hasAll([
+          'callReference', 'voyageId', 'vesselId', 'vesselName', 'terminalId',
+          'agentOrgId', 'status', 'eta', 'etd', 'arrivalDraftMeters',
+          'isPublicSchedule', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'callReference', 'voyageId', 'voyageNumber', 'vesselId', 'vesselName',
+          'vesselType', 'imoNumber', 'terminalId', 'terminalCode', 'berthId', 'berthCode',
+          'agentOrgId', 'agentNameEn', 'agentNameAr', 'status', 'eta', 'etd',
+          'ata', 'atb', 'atd', 'arrivalDraftMeters', 'departureDraftMeters',
+          'pilotRequired', 'tugsAssigned', 'purpose', 'cargoToDischargeMt',
+          'cargoToLoadMt', 'containersToDischarge', 'containersToLoad', 'notes',
+          'isPublicSchedule', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.callReference, 32) &&
+        isValidId(data.voyageId) &&
+        isValidId(data.vesselId) &&
+        isValidId(data.terminalId) &&
+        isValidId(data.agentOrgId) &&
+        data.status in ['scheduled', 'confirmed', 'anchored', 'piloting_in', 'berthed', 'working_cargo', 'ready_to_sail', 'departed', 'cancelled'] &&
+        data.arrivalDraftMeters is number && data.arrivalDraftMeters > 0 &&
+        data.isPublicSchedule is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidManifest(data) {
+      return data.keys().hasAll([
+          'manifestNumber', 'portCallId', 'voyageId', 'vesselId', 'agentOrgId',
+          'direction', 'status', 'totalShipments', 'totalContainers',
+          'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'manifestNumber', 'portCallId', 'voyageId', 'vesselId', 'vesselName',
+          'agentOrgId', 'direction', 'status', 'submittedAt', 'verifiedAt', 'verifiedByUserId',
+          'totalShipments', 'totalContainers', 'totalPackages', 'totalGrossWeightMt',
+          'portOfLoadingCode', 'portOfDischargeCode', 'discrepancyNotes',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.manifestNumber, 40) &&
+        isValidId(data.portCallId) &&
+        isValidId(data.voyageId) &&
+        isValidId(data.vesselId) &&
+        isValidId(data.agentOrgId) &&
+        data.direction in ['import', 'export', 'transshipment'] &&
+        data.status in ['draft', 'submitted', 'under_review', 'verified', 'discrepancy', 'cleared', 'archived'] &&
+        data.totalShipments is number && data.totalShipments >= 0 &&
+        data.totalContainers is number && data.totalContainers >= 0 &&
+        data.isSimulated is bool;
+    }
+
+    function isValidShipment(data) {
+      return data.keys().hasAll([
+          'billOfLadingNumber', 'manifestId', 'portCallId', 'consigneeOrgId',
+          'direction', 'status', 'grossWeightMt', 'declaredValueUsd', 'containerCount',
+          'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'billOfLadingNumber', 'manifestId', 'manifestNumber', 'portCallId',
+          'shipperOrgId', 'shipperName', 'consigneeOrgId', 'consigneeNameEn',
+          'consigneeNameAr', 'notifyPartyName', 'direction', 'incoterms',
+          'originPortCode', 'destinationPortCode', 'totalPackages', 'packageType',
+          'grossWeightMt', 'volumeCbm', 'declaredValueUsd', 'currency', 'status',
+          'hasHazmat', 'hasReefer', 'containerCount', 'clearanceWorkflowId',
+          'estimatedDemurrageUsd', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.billOfLadingNumber, 48) &&
+        isValidId(data.manifestId) &&
+        isValidId(data.portCallId) &&
+        isValidId(data.consigneeOrgId) &&
+        data.direction in ['import', 'export', 'transshipment'] &&
+        data.status in ['manifested', 'arrived', 'discharged', 'in_storage', 'pending_clearance', 'customs_hold', 'cleared', 'released', 'delivered'] &&
+        data.grossWeightMt is number && data.grossWeightMt >= 0 &&
+        data.declaredValueUsd is number && data.declaredValueUsd >= 0 &&
+        data.containerCount is number && data.containerCount >= 0 &&
+        data.isSimulated is bool;
+    }
+
+    function isValidCargoItem(data) {
+      return data.keys().hasAll([
+          'shipmentId', 'consigneeOrgId', 'hsCode', 'descriptionEn', 'descriptionAr',
+          'quantity', 'grossWeightKg', 'isDangerousGoods', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'shipmentId', 'billOfLadingNumber', 'consigneeOrgId', 'containerId',
+          'containerNumber', 'warehouseId', 'hsCode', 'descriptionEn', 'descriptionAr',
+          'category', 'quantity', 'unit', 'grossWeightKg', 'netWeightKg', 'volumeCbm',
+          'declaredValueUsd', 'isDangerousGoods', 'dgUnNumber', 'dgClass',
+          'countryOfOriginCode', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isValidId(data.shipmentId) &&
+        isValidId(data.consigneeOrgId) &&
+        isNonEmptyString(data.hsCode, 20) &&
+        isNonEmptyString(data.descriptionEn, 200) &&
+        isNonEmptyString(data.descriptionAr, 200) &&
+        data.quantity is number && data.quantity > 0 &&
+        data.grossWeightKg is number && data.grossWeightKg > 0 &&
+        data.isDangerousGoods is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidContainer(data) {
+      return data.keys().hasAll([
+          'containerNumber', 'isoType', 'loadStatus', 'status', 'isReefer',
+          'isHazmat', 'dwellDays', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'containerNumber', 'isoType', 'loadStatus', 'status',
+          'shipmentId', 'manifestId', 'billOfLadingNumber', 'portCallId', 'vesselName',
+          'terminalId', 'warehouseId', 'yardLocation', 'sealNumber',
+          'tareWeightKg', 'grossWeightKg', 'vgmKg', 'isReefer', 'setTemperatureC',
+          'currentTemperatureC', 'isHazmat', 'consigneeOrgId', 'dischargedAt',
+          'freeTimeExpiresAt', 'releasedAt', 'dwellDays',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        data.containerNumber is string && data.containerNumber.matches('^[A-Z]{4}[0-9]{7}$') &&
+        data.isoType in ['20GP', '40GP', '40HC', '20RF', '40RF', '20OT', '40FR', '20TK'] &&
+        data.loadStatus in ['full', 'empty'] &&
+        data.status in ['in_transit', 'on_vessel', 'discharged', 'in_yard', 'inspection', 'customs_hold', 'cleared', 'gate_out', 'loaded_for_export', 'returned_empty'] &&
+        data.isReefer is bool &&
+        data.isHazmat is bool &&
+        data.dwellDays is number && data.dwellDays >= 0 &&
+        data.isSimulated is bool;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll([
+          'documentNumber', 'titleEn', 'titleAr', 'type', 'status',
+          'entityType', 'entityId', 'organizationId', 'uploadedByUserId',
+          'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'documentNumber', 'titleEn', 'titleAr', 'type', 'status',
+          'entityType', 'entityId', 'entityReference', 'organizationId',
+          'fileName', 'mimeType', 'fileSizeBytes', 'storagePath', 'version',
+          'uploadedByUserId', 'uploadedByName', 'reviewedByUserId', 'reviewedAt',
+          'expiryDate', 'rejectionReason', 'checksumSha256',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.documentNumber, 64) &&
+        isNonEmptyString(data.titleEn, 160) &&
+        isNonEmptyString(data.titleAr, 160) &&
+        data.type in ['bill_of_lading', 'manifest_summary', 'commercial_invoice', 'packing_list', 'certificate_of_origin', 'customs_declaration', 'health_certificate', 'inspection_report', 'dangerous_goods_declaration', 'delivery_order', 'payment_receipt', 'port_clearance_certificate'] &&
+        data.status in ['draft', 'uploaded', 'under_review', 'verified', 'rejected', 'expired'] &&
+        isValidId(data.entityId) &&
+        isValidId(data.organizationId) &&
+        isNonEmptyString(data.uploadedByUserId, 128) &&
+        data.isSimulated is bool;
+    }
+
+    function isValidClearanceWorkflow(data) {
+      return data.keys().hasAll([
+          'referenceCode', 'shipmentId', 'consigneeOrgId', 'status',
+          'totalPayableUsd', 'isPaid', 'createdAt', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'referenceCode', 'shipmentId', 'billOfLadingNumber', 'manifestId',
+          'consigneeOrgId', 'consigneeNameEn', 'consigneeNameAr', 'assignedOfficerUserId',
+          'status', 'priority', 'currentStepKey', 'steps', 'assessedDutiesUsd',
+          'portChargesUsd', 'demurrageUsd', 'totalPayableUsd', 'isPaid', 'paidAt',
+          'holdReasonEn', 'holdReasonAr', 'releasedAt',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.referenceCode, 40) &&
+        isValidId(data.shipmentId) &&
+        isValidId(data.consigneeOrgId) &&
+        data.status in ['initiated', 'document_review', 'inspection_required', 'on_hold', 'awaiting_payment', 'approved', 'released', 'rejected'] &&
+        data.totalPayableUsd is number && data.totalPayableUsd >= 0 &&
+        data.isPaid is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidPublicTracking(data) {
+      return data.keys().hasAll([
+          'trackingCode', 'kind', 'milestoneStatusEn', 'milestoneStatusAr',
+          'publicTrackingApproved', 'updatedAt', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'trackingCode', 'kind', 'vesselName', 'terminalCode',
+          'milestoneStatusEn', 'milestoneStatusAr', 'eta', 'publicTrackingApproved',
+          'updatedAt', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.trackingCode, 40) &&
+        data.kind in ['container', 'bill_of_lading', 'vessel_call'] &&
+        isNonEmptyString(data.milestoneStatusEn, 120) &&
+        isNonEmptyString(data.milestoneStatusAr, 120) &&
+        data.publicTrackingApproved is bool &&
+        data.isSimulated is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'timestamp', 'actorUserId', 'actorName', 'actorRole', 'action',
+          'severity', 'entityType', 'entityId', 'summaryEn', 'summaryAr', 'isSimulated'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'timestamp', 'actorUserId', 'actorName', 'actorRole', 'action',
+          'severity', 'entityType', 'entityId', 'entityReference', 'summaryEn',
+          'summaryAr', 'changes', 'ipAddress', 'isSimulated'
+        ]) &&
+        isNonEmptyString(data.actorUserId, 128) &&
+        isNonEmptyString(data.actorName, 120) &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        isNonEmptyString(data.summaryEn, 300) &&
+        isNonEmptyString(data.summaryAr, 300) &&
+        data.isSimulated is bool;
+    }
+
+    function isValidSystemMeta(data) {
+      return data.keys().hasAll(['seededAt', 'seededBy', 'seedVersion', 'totalRecords']) &&
+        data.keys().hasOnly(['seededAt', 'seededBy', 'seedVersion', 'totalRecords']) &&
+        isNonEmptyString(data.seededBy, 128) &&
+        isNonEmptyString(data.seedVersion, 32) &&
+        data.totalRecords is number && data.totalRecords >= 0;
+    }
+
+    // =========================================================================
+    // Collection Match Rules (9-Role RBAC + Row-Level Security)
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        (
+          isSuperAdmin() ||
+          (isOwner(userId) && incoming().role == 'public_visitor' && !('organizationId' in incoming()))
+        );
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isSuperAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullNameEn', 'fullNameAr', 'phone', 'preferredLocale', 'lastLoginAt', 'updatedAt']) &&
+            incoming().role == existing().role &&
+            incoming().isActive == existing().isActive
+          )
+        );
+
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (
+        isInternalStaff() ||
+        (isTrader() && getUserOrgId() == orgId)
+      );
+      allow list: if isInternalStaff() || (isTrader() && resource.data.id == getUserOrgId());
+
+      allow create: if isValidId(orgId) &&
+        hasStaffRole(['super_admin', 'port_admin', 'documentation_officer']) &&
+        isValidOrganization(incoming());
+
+      allow update: if isValidId(orgId) &&
+        isValidOrganization(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (hasStaffRole(['finance_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['creditLimitUsd', 'outstandingBalanceUsd', 'updatedAt', 'updatedBy'])) ||
+          (hasStaffRole(['documentation_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'licenseExpiryDate', 'updatedAt', 'updatedBy']))
+        );
+
+      allow delete: if isValidId(orgId) && isSuperAdmin();
+    }
+
+    match /terminals/{terminalId} {
+      allow get: if isValidId(terminalId) && (isInternalStaff() || existing().isPublicSchedule == true);
+      allow list: if isInternalStaff() || resource.data.isPublicSchedule == true;
+      allow create: if isValidId(terminalId) && isAdmin() && isValidTerminal(incoming());
+      allow update: if isValidId(terminalId) && isValidTerminal(incoming()) && (
+        isAdmin() ||
+        (hasStaffRole(['vessel_ops', 'cargo_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentUtilizationPercent', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(terminalId) && isSuperAdmin();
+    }
+
+    match /berths/{berthId} {
+      allow get: if isValidId(berthId) && (isInternalStaff() || existing().isPublicSchedule == true);
+      allow list: if isInternalStaff() || resource.data.isPublicSchedule == true;
+      allow create: if isValidId(berthId) && isAdmin() && isValidBerth(incoming());
+      allow update: if isValidId(berthId) && isValidBerth(incoming()) && (
+        isAdmin() ||
+        (hasStaffRole(['vessel_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentPortCallId', 'currentVesselName', 'nextAvailableAt', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(berthId) && isSuperAdmin();
+    }
+
+    match /warehouses/{warehouseId} {
+      allow get: if isValidId(warehouseId) && isInternalStaff();
+      allow list: if isInternalStaff();
+      allow create: if isValidId(warehouseId) && isAdmin() && isValidWarehouse(incoming());
+      allow update: if isValidId(warehouseId) && isValidWarehouse(incoming()) && (
+        isAdmin() ||
+        (hasStaffRole(['cargo_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedCapacity', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(warehouseId) && isSuperAdmin();
+    }
+
+    match /vessels/{vesselId} {
+      allow get: if isValidId(vesselId) && (isInternalStaff() || existing().isPublicSchedule == true);
+      allow list: if isInternalStaff() || resource.data.isPublicSchedule == true;
+      allow create: if isValidId(vesselId) && hasStaffRole(['super_admin', 'port_admin', 'vessel_ops']) && isValidVessel(incoming());
+      allow update: if isValidId(vesselId) && isValidVessel(incoming()) && incoming().imoNumber == existing().imoNumber && (
+        isAdmin() ||
+        (hasStaffRole(['vessel_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastKnownPosition', 'headingDegrees', 'speedKnots', 'isPublicSchedule', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(vesselId) && isSuperAdmin();
+    }
+
+    match /voyages/{voyageId} {
+      allow get: if isValidId(voyageId) && (isInternalStaff() || existing().isPublicSchedule == true);
+      allow list: if isInternalStaff() || resource.data.isPublicSchedule == true;
+      allow create: if isValidId(voyageId) && hasStaffRole(['super_admin', 'port_admin', 'vessel_ops']) && isValidVoyage(incoming());
+      allow update: if isValidId(voyageId) && isValidVoyage(incoming()) && existing().status != 'completed' && (
+        isAdmin() ||
+        (hasStaffRole(['vessel_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'departureDate', 'scheduledArrivalDate', 'isPublicSchedule', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(voyageId) && isSuperAdmin();
+    }
+
+    match /portCalls/{portCallId} {
+      allow get: if isValidId(portCallId) && (isInternalStaff() || existing().isPublicSchedule == true);
+      allow list: if isInternalStaff() || resource.data.isPublicSchedule == true;
+      allow create: if isValidId(portCallId) && hasStaffRole(['super_admin', 'port_admin', 'vessel_ops']) && isValidPortCall(incoming());
+      allow update: if isValidId(portCallId) && isValidPortCall(incoming()) && (
+        isAdmin() ||
+        (
+          existing().status != 'departed' &&
+          hasStaffRole(['vessel_ops']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['berthId', 'berthCode', 'status', 'eta', 'etd', 'ata', 'atb', 'atd', 'tugsAssigned', 'notes', 'isPublicSchedule', 'updatedAt', 'updatedBy'])
+        )
+      );
+      allow delete: if isValidId(portCallId) && isSuperAdmin();
+    }
+
+    match /manifests/{manifestId} {
+      allow get: if isValidId(manifestId) && isInternalStaff();
+      allow list: if isInternalStaff();
+      allow create: if isValidId(manifestId) && hasStaffRole(['super_admin', 'port_admin', 'cargo_ops', 'documentation_officer']) && isValidManifest(incoming());
+      allow update: if isValidId(manifestId) && isValidManifest(incoming()) && (
+        isAdmin() ||
+        (
+          existing().status != 'archived' &&
+          (
+            (hasStaffRole(['cargo_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'totalShipments', 'totalContainers', 'totalPackages', 'totalGrossWeightMt', 'updatedAt', 'updatedBy'])) ||
+            (hasStaffRole(['documentation_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifiedAt', 'verifiedByUserId', 'discrepancyNotes', 'updatedAt', 'updatedBy']))
+          )
+        )
+      );
+      allow delete: if isValidId(manifestId) && isSuperAdmin();
+    }
+
+    match /shipments/{shipmentId} {
+      allow get: if isValidId(shipmentId) && (
+        isInternalStaff() ||
+        (isTrader() && (existing().consigneeOrgId == getUserOrgId() || existing().shipperOrgId == getUserOrgId()))
+      );
+      allow list: if isInternalStaff() || (
+        isTrader() && resource.data.consigneeOrgId == getUserOrgId()
+      );
+      allow create: if isValidId(shipmentId) && hasStaffRole(['super_admin', 'port_admin', 'cargo_ops', 'documentation_officer']) && isValidShipment(incoming());
+      allow update: if isValidId(shipmentId) && isValidShipment(incoming()) && incoming().consigneeOrgId == existing().consigneeOrgId && (
+        isAdmin() ||
+        (hasStaffRole(['cargo_ops', 'clearance_officer', 'documentation_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clearanceWorkflowId', 'estimatedDemurrageUsd', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(shipmentId) && isSuperAdmin();
+    }
+
+    match /cargoItems/{cargoItemId} {
+      allow get: if isValidId(cargoItemId) && (
+        isInternalStaff() ||
+        (isTrader() && existing().consigneeOrgId == getUserOrgId())
+      );
+      allow list: if isInternalStaff() || (
+        isTrader() && resource.data.consigneeOrgId == getUserOrgId()
+      );
+      allow create: if isValidId(cargoItemId) && hasStaffRole(['super_admin', 'port_admin', 'cargo_ops', 'documentation_officer']) && isValidCargoItem(incoming());
+      allow update: if isValidId(cargoItemId) && isValidCargoItem(incoming()) && incoming().consigneeOrgId == existing().consigneeOrgId && (
+        isAdmin() ||
+        (hasStaffRole(['cargo_ops']) && incoming().diff(existing()).affectedKeys().hasOnly(['warehouseId', 'containerId', 'containerNumber', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(cargoItemId) && isSuperAdmin();
+    }
+
+    match /containers/{containerId} {
+      allow get: if isValidId(containerId) && (
+        isInternalStaff() ||
+        (isTrader() && existing().consigneeOrgId == getUserOrgId())
+      );
+      allow list: if isInternalStaff() || (
+        isTrader() && resource.data.consigneeOrgId == getUserOrgId()
+      );
+      allow create: if isValidId(containerId) && hasStaffRole(['super_admin', 'port_admin', 'cargo_ops']) && isValidContainer(incoming());
+      allow update: if isValidId(containerId) && isValidContainer(incoming()) && incoming().containerNumber == existing().containerNumber && (
+        isAdmin() ||
+        (hasStaffRole(['cargo_ops', 'clearance_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'warehouseId', 'yardLocation', 'currentTemperatureC', 'releasedAt', 'dwellDays', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(containerId) && isSuperAdmin();
+    }
+
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && (
+        isInternalStaff() ||
+        (isTrader() && existing().organizationId == getUserOrgId())
+      );
+      allow list: if isInternalStaff() || (
+        isTrader() && resource.data.organizationId == getUserOrgId()
+      );
+      allow create: if isValidId(documentId) && isValidDocument(incoming()) && (
+        hasStaffRole(['super_admin', 'port_admin', 'documentation_officer', 'clearance_officer']) ||
+        (isTrader() && incoming().organizationId == getUserOrgId() && incoming().uploadedByUserId == request.auth.uid && incoming().status == 'uploaded')
+      );
+      allow update: if isValidId(documentId) && isValidDocument(incoming()) && incoming().organizationId == existing().organizationId && (
+        isAdmin() ||
+        (hasStaffRole(['documentation_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUserId', 'reviewedAt', 'rejectionReason', 'updatedAt', 'updatedBy']))
+      );
+      allow delete: if isValidId(documentId) && isSuperAdmin();
+    }
+
+    match /clearanceWorkflows/{workflowId} {
+      allow get: if isValidId(workflowId) && (
+        isInternalStaff() ||
+        (isTrader() && existing().consigneeOrgId == getUserOrgId())
+      );
+      allow list: if isInternalStaff() || (
+        isTrader() && resource.data.consigneeOrgId == getUserOrgId()
+      );
+      allow create: if isValidId(workflowId) && hasStaffRole(['super_admin', 'port_admin', 'clearance_officer', 'documentation_officer']) && isValidClearanceWorkflow(incoming());
+      allow update: if isValidId(workflowId) && isValidClearanceWorkflow(incoming()) && incoming().consigneeOrgId == existing().consigneeOrgId && (
+        isAdmin() ||
+        (
+          existing().status != 'released' &&
+          (
+            (hasStaffRole(['clearance_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentStepKey', 'steps', 'holdReasonEn', 'holdReasonAr', 'releasedAt', 'assignedOfficerUserId', 'updatedAt', 'updatedBy'])) ||
+            (hasStaffRole(['finance_officer']) && incoming().diff(existing()).affectedKeys().hasOnly(['assessedDutiesUsd', 'portChargesUsd', 'demurrageUsd', 'totalPayableUsd', 'isPaid', 'paidAt', 'status', 'updatedAt', 'updatedBy']))
+          )
+        )
+      );
+      allow delete: if isValidId(workflowId) && isSuperAdmin();
+    }
+
+    match /publicTracking/{trackingId} {
+      allow get: if isValidId(trackingId) && (isInternalStaff() || existing().publicTrackingApproved == true);
+      allow list: if isInternalStaff() || resource.data.publicTrackingApproved == true;
+      allow create, update: if isValidId(trackingId) && hasStaffRole(['super_admin', 'port_admin', 'vessel_ops', 'cargo_ops']) && isValidPublicTracking(incoming());
+      allow delete: if isValidId(trackingId) && isSuperAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        isInternalStaff() &&
+        isValidAuditLog(incoming()) &&
+        (isBootstrappedAdmin() || incoming().actorUserId == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    match /systemMeta/{metaId} {
+      allow get: if isValidId(metaId) && isInternalStaff();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(metaId) && isSuperAdmin() && isValidSystemMeta(incoming());
+      allow delete: if isValidId(metaId) && isSuperAdmin();
+    }
+  }
+}

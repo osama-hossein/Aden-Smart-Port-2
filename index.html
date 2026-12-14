@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ADEN PORT INTELLIGENCE — Maritime Operations Platform</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('aden-port-theme');
+          if (theme === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var locale = localStorage.getItem('aden-port-locale');
+          if (locale === 'ar') {
+            document.documentElement.lang = 'ar';
+            document.documentElement.dir = 'rtl';
+          } else {
+            document.documentElement.lang = 'en';
+            document.documentElement.dir = 'ltr';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="description"
+      content="Bilingual (Arabic RTL / English LTR) enterprise maritime port management and intelligence platform simulation inspired by the Port of Aden."
+    />
+    <meta property="og:title" content="ADEN PORT INTELLIGENCE" />
+    <meta
+      property="og:description"
+      content="Bilingual (Arabic RTL / English LTR) enterprise maritime port management and intelligence platform simulation inspired by the Port of Aden."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

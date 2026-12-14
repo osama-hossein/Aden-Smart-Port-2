@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Aden Port Intelligence",
+  "description": "Bilingual enterprise maritime port management and intelligence platform featuring advanced analytics, real-time tracking, and robust RBAC roles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

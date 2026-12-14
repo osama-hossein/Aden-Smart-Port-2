@@ -1,0 +1,428 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated port operator, officer, or trader profile with server-enforced RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullNameEn": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "fullNameAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "port_admin",
+            "vessel_ops",
+            "cargo_ops",
+            "documentation_officer",
+            "clearance_officer",
+            "finance_officer",
+            "trader_importer",
+            "public_visitor"
+          ]
+        },
+        "organizationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preferredLocale": { "type": "string", "enum": ["en", "ar"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "fullNameEn", "fullNameAr", "role", "preferredLocale", "isActive", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Trading company, importer, exporter, shipping line, or licensed port agent.",
+      "type": "object",
+      "properties": {
+        "registrationNumber": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "type": {
+          "type": "string",
+          "enum": ["importer", "exporter", "shipping_agent", "carrier", "customs_broker", "freight_forwarder", "terminal_operator", "government_agency"]
+        },
+        "status": { "type": "string", "enum": ["active", "pending_verification", "suspended"] },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 3 },
+        "cityEn": { "type": "string", "maxLength": 80 },
+        "cityAr": { "type": "string", "maxLength": 80 },
+        "primaryContactName": { "type": "string", "maxLength": 120 },
+        "primaryContactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "primaryContactPhone": { "type": "string", "maxLength": 40 },
+        "activeShipmentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["registrationNumber", "nameEn", "nameAr", "type", "status", "countryCode", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Terminal": {
+      "title": "Terminal",
+      "description": "Operational port terminal facility in Aden.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["container", "general_cargo", "bulk", "oil_tanker", "roro", "multipurpose"] },
+        "status": { "type": "string", "enum": ["operational", "congested", "maintenance", "offline"] },
+        "totalBerths": { "type": "number" },
+        "quayLengthMeters": { "type": "number" },
+        "maxDraftMeters": { "type": "number" },
+        "currentUtilizationPercent": { "type": "number" },
+        "isPublicSchedule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["code", "nameEn", "nameAr", "type", "status", "totalBerths", "maxDraftMeters", "isPublicSchedule", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Berth": {
+      "title": "Berth",
+      "description": "Individual quay berth with draft, LOA, and crane constraints.",
+      "type": "object",
+      "properties": {
+        "terminalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "terminalCode": { "type": "string", "maxLength": 16 },
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["available", "occupied", "reserved", "maintenance"] },
+        "lengthMeters": { "type": "number" },
+        "maxDraftMeters": { "type": "number" },
+        "maxLoaMeters": { "type": "number" },
+        "gantryCranesCount": { "type": "number" },
+        "isPublicSchedule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["terminalId", "code", "nameEn", "nameAr", "status", "lengthMeters", "maxDraftMeters", "isPublicSchedule", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Yard, covered shed, cold storage, or customs bonded warehouse.",
+      "type": "object",
+      "properties": {
+        "terminalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "terminalCode": { "type": "string", "maxLength": 16 },
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["covered_shed", "open_yard", "container_yard", "cold_storage", "bonded_warehouse", "hazmat_zone", "grain_silo"] },
+        "status": { "type": "string", "enum": ["operational", "congested", "maintenance", "offline"] },
+        "totalCapacity": { "type": "number" },
+        "usedCapacity": { "type": "number" },
+        "capacityUnit": { "type": "string", "enum": ["TEU", "MT", "PALLETS", "SQM"] },
+        "isCustomsBonded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["terminalId", "code", "nameEn", "nameAr", "type", "status", "totalCapacity", "usedCapacity", "capacityUnit", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Vessel": {
+      "title": "Vessel",
+      "description": "Fictional maritime vessel registered in the port simulation.",
+      "type": "object",
+      "properties": {
+        "imoNumber": { "type": "string", "minLength": 7, "maxLength": 16, "pattern": "^[0-9]{7}$" },
+        "mmsi": { "type": "string", "minLength": 9, "maxLength": 12, "pattern": "^[0-9]{9}$" },
+        "callSign": { "type": "string", "maxLength": 16 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["container", "bulk_carrier", "general_cargo", "oil_tanker", "roro", "lpg_carrier", "passenger_ferry", "tug_pilot"] },
+        "carrierName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["en_route", "anchorage", "approaching", "berthed", "cargo_ops", "departing", "departed", "detained"] },
+        "maxDraftMeters": { "type": "number" },
+        "lengthOverallMeters": { "type": "number" },
+        "isPublicSchedule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["imoNumber", "mmsi", "name", "type", "carrierName", "status", "maxDraftMeters", "isPublicSchedule", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Voyage": {
+      "title": "Voyage",
+      "description": "Scheduled maritime voyage itinerary linked to a vessel.",
+      "type": "object",
+      "properties": {
+        "voyageNumber": { "type": "string", "maxLength": 32 },
+        "vesselId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vesselName": { "type": "string", "maxLength": 120 },
+        "imoNumber": { "type": "string", "maxLength": 16 },
+        "serviceLine": { "type": "string", "maxLength": 100 },
+        "originPortCode": { "type": "string", "maxLength": 10 },
+        "destinationPortCode": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["planned", "active", "completed", "cancelled"] },
+        "isPublicSchedule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["voyageNumber", "vesselId", "vesselName", "originPortCode", "destinationPortCode", "status", "isPublicSchedule", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "PortCall": {
+      "title": "PortCall",
+      "description": "Vessel arrival, berth assignment, pilotage, and departure call record.",
+      "type": "object",
+      "properties": {
+        "callReference": { "type": "string", "maxLength": 32 },
+        "voyageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vesselId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vesselName": { "type": "string", "maxLength": 120 },
+        "terminalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "berthId": { "type": "string", "maxLength": 128 },
+        "agentOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["scheduled", "confirmed", "anchored", "piloting_in", "berthed", "working_cargo", "ready_to_sail", "departed", "cancelled"] },
+        "eta": { "type": "string", "format": "date-time" },
+        "etd": { "type": "string", "format": "date-time" },
+        "arrivalDraftMeters": { "type": "number" },
+        "isPublicSchedule": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["callReference", "voyageId", "vesselId", "terminalId", "agentOrgId", "status", "eta", "etd", "isPublicSchedule", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Manifest": {
+      "title": "Manifest",
+      "description": "Electronic inbound, outbound, or transshipment cargo manifest.",
+      "type": "object",
+      "properties": {
+        "manifestNumber": { "type": "string", "maxLength": 40 },
+        "portCallId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voyageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vesselId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "direction": { "type": "string", "enum": ["import", "export", "transshipment"] },
+        "status": { "type": "string", "enum": ["draft", "submitted", "under_review", "verified", "discrepancy", "cleared", "archived"] },
+        "totalShipments": { "type": "number" },
+        "totalContainers": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["manifestNumber", "portCallId", "voyageId", "vesselId", "agentOrgId", "direction", "status", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Shipment": {
+      "title": "Shipment",
+      "description": "Consignment linked to a Bill of Lading and consignee organization.",
+      "type": "object",
+      "properties": {
+        "billOfLadingNumber": { "type": "string", "maxLength": 48 },
+        "manifestId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portCallId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "consigneeOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shipperOrgId": { "type": "string", "maxLength": 128 },
+        "direction": { "type": "string", "enum": ["import", "export", "transshipment"] },
+        "status": { "type": "string", "enum": ["manifested", "arrived", "discharged", "in_storage", "pending_clearance", "customs_hold", "cleared", "released", "delivered"] },
+        "declaredValueUsd": { "type": "number" },
+        "grossWeightMt": { "type": "number" },
+        "containerCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["billOfLadingNumber", "manifestId", "portCallId", "consigneeOrgId", "direction", "status", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "CargoItem": {
+      "title": "CargoItem",
+      "description": "Granular HS-coded cargo line item within a shipment.",
+      "type": "object",
+      "properties": {
+        "shipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "consigneeOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hsCode": { "type": "string", "maxLength": 20 },
+        "descriptionEn": { "type": "string", "maxLength": 200 },
+        "descriptionAr": { "type": "string", "maxLength": 200 },
+        "quantity": { "type": "number" },
+        "grossWeightKg": { "type": "number" },
+        "isDangerousGoods": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["shipmentId", "consigneeOrgId", "hsCode", "descriptionEn", "descriptionAr", "quantity", "grossWeightKg", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "Container": {
+      "title": "Container",
+      "description": "ISO container inventory item with yard slot and dwell metrics.",
+      "type": "object",
+      "properties": {
+        "containerNumber": { "type": "string", "minLength": 11, "maxLength": 15, "pattern": "^[A-Z]{4}[0-9]{7}$" },
+        "isoType": { "type": "string", "enum": ["20GP", "40GP", "40HC", "20RF", "40RF", "20OT", "40FR", "20TK"] },
+        "loadStatus": { "type": "string", "enum": ["full", "empty"] },
+        "status": { "type": "string", "enum": ["in_transit", "on_vessel", "discharged", "in_yard", "inspection", "customs_hold", "cleared", "gate_out", "loaded_for_export", "returned_empty"] },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "consigneeOrgId": { "type": "string", "maxLength": 128 },
+        "isReefer": { "type": "boolean" },
+        "isHazmat": { "type": "boolean" },
+        "dwellDays": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["containerNumber", "isoType", "loadStatus", "status", "isReefer", "isHazmat", "dwellDays", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Maritime document metadata and verification status scoped by organization.",
+      "type": "object",
+      "properties": {
+        "documentNumber": { "type": "string", "maxLength": 64 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["bill_of_lading", "manifest_summary", "commercial_invoice", "packing_list", "certificate_of_origin", "customs_declaration", "health_certificate", "inspection_report", "dangerous_goods_declaration", "delivery_order", "payment_receipt", "port_clearance_certificate"] },
+        "status": { "type": "string", "enum": ["draft", "uploaded", "under_review", "verified", "rejected", "expired"] },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploadedByUserId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["documentNumber", "titleEn", "titleAr", "type", "status", "entityType", "entityId", "organizationId", "uploadedByUserId", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "ClearanceWorkflow": {
+      "title": "ClearanceWorkflow",
+      "description": "Customs inspection, financial assessment, and release workflow for a shipment.",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "shipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "consigneeOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["initiated", "document_review", "inspection_required", "on_hold", "awaiting_payment", "approved", "released", "rejected"] },
+        "totalPayableUsd": { "type": "number" },
+        "isPaid": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["referenceCode", "shipmentId", "consigneeOrgId", "status", "totalPayableUsd", "isPaid", "createdAt", "updatedAt", "isSimulated"]
+    },
+    "PublicTrackingRecord": {
+      "title": "PublicTrackingRecord",
+      "description": "Sanitized, PII-free public tracking milestone record approved for Public Visitor lookup.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "maxLength": 40 },
+        "kind": { "type": "string", "enum": ["container", "bill_of_lading", "vessel_call"] },
+        "vesselName": { "type": "string", "maxLength": 120 },
+        "terminalCode": { "type": "string", "maxLength": 16 },
+        "milestoneStatusEn": { "type": "string", "maxLength": 120 },
+        "milestoneStatusAr": { "type": "string", "maxLength": 120 },
+        "publicTrackingApproved": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["trackingCode", "kind", "milestoneStatusEn", "milestoneStatusAr", "publicTrackingApproved", "updatedAt", "isSimulated"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only governance audit event trail.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "actorUserId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 40 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityReference": { "type": "string", "maxLength": 64 },
+        "summaryEn": { "type": "string", "maxLength": 300 },
+        "summaryAr": { "type": "string", "maxLength": 300 },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["timestamp", "actorUserId", "actorName", "actorRole", "action", "severity", "entityType", "entityId", "summaryEn", "summaryAr", "isSimulated"]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "Port simulation configuration and seed sentinel status.",
+      "type": "object",
+      "properties": {
+        "seededAt": { "type": "string", "format": "date-time" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "seedVersion": { "type": "string", "maxLength": 32 },
+        "totalRecords": { "type": "number" }
+      },
+      "required": ["seededAt", "seededBy", "seedVersion", "totalRecords"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and RBAC role assignments (strictly owner or admin readable)."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Importers, exporters, carriers, shipping agents, and terminal operators."
+    },
+    "/terminals/{terminalId}": {
+      "schema": { "$ref": "#/entities/Terminal" },
+      "description": "Port of Aden simulated terminals."
+    },
+    "/berths/{berthId}": {
+      "schema": { "$ref": "#/entities/Berth" },
+      "description": "Quay berths with LOA, draft, and gantry crane specs."
+    },
+    "/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/Warehouse" },
+      "description": "Covered sheds, container yards, cold storage, and bonded warehouses."
+    },
+    "/vessels/{vesselId}": {
+      "schema": { "$ref": "#/entities/Vessel" },
+      "description": "Master vessel registry."
+    },
+    "/voyages/{voyageId}": {
+      "schema": { "$ref": "#/entities/Voyage" },
+      "description": "Scheduled voyages and port rotations."
+    },
+    "/portCalls/{portCallId}": {
+      "schema": { "$ref": "#/entities/PortCall" },
+      "description": "Port calls with ETA/ETD, pilotage, and berth assignments."
+    },
+    "/manifests/{manifestId}": {
+      "schema": { "$ref": "#/entities/Manifest" },
+      "description": "Electronic inbound/outbound manifests."
+    },
+    "/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "Shipments scoped by consigneeOrgId for trader row-level isolation."
+    },
+    "/cargoItems/{cargoItemId}": {
+      "schema": { "$ref": "#/entities/CargoItem" },
+      "description": "HS-coded cargo items linked to shipments."
+    },
+    "/containers/{containerId}": {
+      "schema": { "$ref": "#/entities/Container" },
+      "description": "ISO containers and yard locations."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Maritime document records scoped by organizationId."
+    },
+    "/clearanceWorkflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/ClearanceWorkflow" },
+      "description": "Customs clearance and financial release state machine."
+    },
+    "/publicTracking/{trackingId}": {
+      "schema": { "$ref": "#/entities/PublicTrackingRecord" },
+      "description": "PII-free tracking milestones explicitly approved for public visitors."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only activity events and audit logs."
+    },
+    "/systemMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "Seed sentinel and simulation configuration."
+    }
+  }
+}

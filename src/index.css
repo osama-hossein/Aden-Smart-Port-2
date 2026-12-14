@@ -1,0 +1,307 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * ADEN PORT INTELLIGENCE — Design System Tokens
+ * Aesthetic: Midnight Navy & Muted Champagne Gold (Dark-first operational canvas + Light mode)
+ * Compatible with Tailwind CSS v4 & shadcn/ui semantic CSS variables.
+ */
+
+:root {
+  /* Typography stacks */
+  --font-en: "Inter", system-ui, -apple-system, sans-serif;
+  --font-ar: "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Light Mode — Warm Alabaster Maritime Daylight */
+  --background: #f5f6f8;
+  --foreground: #0b1322;
+
+  --card: #ffffff;
+  --card-foreground: #0b1322;
+
+  --popover: #ffffff;
+  --popover-foreground: #0b1322;
+
+  /* Muted Champagne Gold (tuned for AA contrast on light surfaces) */
+  --primary: #9a7b3c;
+  --primary-foreground: #ffffff;
+
+  --secondary: #eaeef4;
+  --secondary-foreground: #14223a;
+
+  --muted: #eef1f5;
+  --muted-foreground: #526075;
+
+  --accent: #f3ede0;
+  --accent-foreground: #7a602c;
+
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+
+  --border: #dce2ec;
+  --input: #d0d8e4;
+  --ring: #9a7b3c;
+
+  /* Operational Surface Hierarchy */
+  --surface-canvas: #f5f6f8;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #eceff4;
+  --surface-sidebar: #0e1a2e;
+  --surface-sidebar-foreground: #e6ebf3;
+  --surface-sidebar-muted: #8fa1bc;
+  --surface-sidebar-border: #1c2c47;
+
+  /* Maritime Brand Tokens */
+  --navy-950: #060b14;
+  --navy-900: #0b1322;
+  --navy-850: #0f1a2e;
+  --navy-800: #14223a;
+  --navy-700: #1d304f;
+  --navy-600: #294168;
+
+  --champagne-300: #dfd0ae;
+  --champagne-400: #cdb47f;
+  --champagne-500: #b89a5a;
+  --champagne-600: #9a7b3c;
+  --champagne-700: #7a602c;
+
+  /* Semantic Maritime Status Tokens */
+  --status-nominal: #15803d;
+  --status-nominal-subtle: rgba(21, 128, 61, 0.12);
+  --status-warning: #b45309;
+  --status-warning-subtle: rgba(180, 83, 9, 0.12);
+  --status-critical: #b91c1c;
+  --status-critical-subtle: rgba(185, 28, 28, 0.12);
+  --status-info: #1d4ed8;
+  --status-info-subtle: rgba(29, 78, 216, 0.12);
+  --status-neutral: #475569;
+  --status-neutral-subtle: rgba(71, 85, 105, 0.12);
+
+  /* Chart Palette (Recharts) */
+  --chart-1: #9a7b3c;
+  --chart-2: #1d4ed8;
+  --chart-3: #0f766e;
+  --chart-4: #64748b;
+  --chart-5: #b45309;
+
+  /* Radius Scale */
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* Dark Mode (Default) — Midnight Navy & Muted Champagne Gold */
+  --background: #070d18;
+  --foreground: #eef1f6;
+
+  --card: #0c1526;
+  --card-foreground: #eef1f6;
+
+  --popover: #101b30;
+  --popover-foreground: #eef1f6;
+
+  /* Muted Champagne Gold */
+  --primary: #c8ab6f;
+  --primary-foreground: #070d18;
+
+  --secondary: #132036;
+  --secondary-foreground: #dde4ef;
+
+  --muted: #111c30;
+  --muted-foreground: #8f9fb6;
+
+  --accent: #1b2436;
+  --accent-foreground: #dfd0ae;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #fef2f2;
+
+  --border: #1d2b44;
+  --input: #23334f;
+  --ring: #c8ab6f;
+
+  /* Operational Surface Hierarchy (≤ 12% brightness delta) */
+  --surface-canvas: #070d18;
+  --surface-elevated: #0c1526;
+  --surface-sunken: #050a12;
+  --surface-sidebar: #09111f;
+  --surface-sidebar-foreground: #e6ebf3;
+  --surface-sidebar-muted: #7f91ac;
+  --surface-sidebar-border: #17243b;
+
+  /* Semantic Maritime Status Tokens (Dark) */
+  --status-nominal: #34d399;
+  --status-nominal-subtle: rgba(52, 211, 153, 0.14);
+  --status-warning: #fbbf24;
+  --status-warning-subtle: rgba(251, 191, 36, 0.14);
+  --status-critical: #f87171;
+  --status-critical-subtle: rgba(248, 113, 113, 0.14);
+  --status-info: #60a5fa;
+  --status-info-subtle: rgba(96, 165, 250, 0.14);
+  --status-neutral: #94a3b8;
+  --status-neutral-subtle: rgba(148, 163, 184, 0.14);
+
+  /* Chart Palette (Recharts) */
+  --chart-1: #c8ab6f;
+  --chart-2: #60a5fa;
+  --chart-3: #2dd4bf;
+  --chart-4: #94a3b8;
+  --chart-5: #fbbf24;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-sidebar: var(--surface-sidebar);
+  --color-surface-sidebar-foreground: var(--surface-sidebar-foreground);
+  --color-surface-sidebar-muted: var(--surface-sidebar-muted);
+  --color-surface-sidebar-border: var(--surface-sidebar-border);
+
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-850: var(--navy-850);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-600: var(--navy-600);
+
+  --color-champagne-300: var(--champagne-300);
+  --color-champagne-400: var(--champagne-400);
+  --color-champagne-500: var(--champagne-500);
+  --color-champagne-600: var(--champagne-600);
+  --color-champagne-700: var(--champagne-700);
+
+  --color-status-nominal: var(--status-nominal);
+  --color-status-warning: var(--status-warning);
+  --color-status-critical: var(--status-critical);
+  --color-status-info: var(--status-info);
+  --color-status-neutral: var(--status-neutral);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --font-sans: var(--font-en);
+  --font-arabic: var(--font-ar);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-en);
+    scroll-behavior: smooth;
+  }
+
+  html[lang="ar"],
+  html[dir="rtl"] {
+    font-family: var(--font-ar);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    min-height: 100vh;
+  }
+
+  /* Tabular numerals for maritime metrics, coordinates, TEUs, and timestamps */
+  .font-tabular,
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Dark mode optical compensation for crisp readability on Midnight Navy */
+.dark body {
+  letter-spacing: 0.005em;
+}
+
+html[dir="rtl"].dark body {
+  letter-spacing: 0;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* React Leaflet Maritime Chart Theme Integration */
+.aden-map-dark .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(192deg) brightness(0.84) contrast(1.06) saturate(0.45);
+}
+
+.aden-map-light .leaflet-tile-pane {
+  filter: saturate(0.82) contrast(0.96);
+}
+
+.aden-leaflet-container .leaflet-popup-content-wrapper {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+.aden-leaflet-container .leaflet-popup-tip {
+  background-color: var(--popover);
+  border-inline-end: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.aden-leaflet-container .leaflet-popup-close-button {
+  color: var(--muted-foreground);
+}
+
+.aden-leaflet-container .leaflet-popup-close-button:hover {
+  color: var(--foreground);
+}
+
+.aden-leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.aden-leaflet-container .leaflet-control-attribution a {
+  color: var(--primary);
+}
+
